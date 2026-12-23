@@ -121,7 +121,12 @@ Open `http://localhost:8501` in your browser to explore all 6 live analytics pag
 ---
 
 ## 📸 Dashboard Preview
-*(Optional: Save 2–3 screenshots of your Streamlit dashboard in `outputs/charts/` and link them below using `![Title](outputs/charts/filename.png)`)*
-- **Business Overview & KPIs**
-- **Sales & Regional Performance**
-- **Customer Experience & Delay Impact**
+### Business Overview & KPIs
+![Business Overview](outputs/charts/dashboard_overview.png)
+
+### Sales & Regional Performance
+![Sales Analysis](outputs/charts/dashboard_sales.png)
+
+### Customer Experience & Delay Impact
+![Customer Experience](outputs/charts/dashboard_experience.png)
+
