@@ -44,7 +44,7 @@ E-Commerce Analytics/
 ├── sql/
 │   └── business_queries.sql           # Standalone SQL business queries reference
 ├── streamlit/
-│   ├── app.py                         # 6-section interactive Streamlit dashboard
+│   ├── app.py                         # 7-section interactive Streamlit dashboard
 │   ├── database.py                    # Secure MySQL connection & query caching
 │   ├── queries.py                     # Modular SQL queries powering each dashboard tab
 │   └── utils.py                       # Custom dark-theme styling & reusable Plotly helpers
@@ -65,7 +65,7 @@ E-Commerce Analytics/
 5. **Feature Engineering (`05_feature_engineering.ipynb`):** Built and saved 3 analytical tables back into MySQL (`order_features`, `customer_features`, `seller_features`) with metrics including `total_order_value`, `delivery_days`, `delivery_delay`, `delivery_status`, `is_repeat_customer`, `average_order_value`, `seller_revenue`, and `seller_avg_rating`.
 6. **Exploratory Data Analysis (`06_eda.ipynb`):** Generated 7 charts covering right-skewed order value distribution, monthly revenue trends (November 2017 Black Friday peak), delivery status vs. ratings, numeric feature correlations, and top categories across top states.
 7. **Statistical Analysis (`07_statistical_analysis.ipynb`):** Validated key business hypotheses at significance level $\alpha = 0.05$.
-8. **Interactive Dashboard (`streamlit/`):** Deployed a modular 6-page live MySQL dashboard featuring interactive Top-N sliders, state dropdown filters, and rating toggles.
+8. **Interactive Dashboard (`streamlit/`):** Deployed a modular 7-page live MySQL dashboard featuring interactive Top-N sliders, state dropdown filters, rating toggles, and a live MySQL-backed Business Insights & Action Plan page.
 
 ---
 
@@ -116,7 +116,7 @@ Execute notebooks `01_data_understanding.ipynb` through `07_statistical_analysis
 ```powershell
 streamlit run streamlit\app.py
 ```
-Open `http://localhost:8501` in your browser to explore all 6 live analytics pages.
+Open `http://localhost:8501` in your browser to explore all 7 live analytics pages.
 
 ---
 
@@ -130,3 +130,5 @@ Open `http://localhost:8501` in your browser to explore all 6 live analytics pag
 ### Customer Experience & Delay Impact
 ![Customer Experience](outputs/charts/dashboard_experience.png)
 
+### Business Insights & Action Plan
+![Business Insights](outputs/charts/dashboard_insights.png)
