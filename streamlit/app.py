@@ -51,6 +51,7 @@ section = st.sidebar.radio(
         "🏪  4. Seller & Product Analysis",
         "🚚  5. Delivery Analysis",
         "⭐  6. Customer Experience",
+        "💡  7. Business Insights",
     ],
 )
 
@@ -408,3 +409,232 @@ elif section == "⭐  6. Customer Experience":
         "**Key Business Insight:** Customer ratings stay high (~4.3 stars) for on-time orders, then drop below 2 stars "
         "once an order is over a week late. Proactive delay notifications can prevent most 1-star reviews."
     )
+
+# ==========================================================
+# SECTION 7: BUSINESS INSIGHTS & ACTION PLAN
+# ==========================================================
+elif section == "💡  7. Business Insights":
+    render_section_title("💡", "Business Insights & Action Plan")
+
+    # Fetch live metrics from MySQL
+    deliv = run_query(queries.INSIGHT_DELIVERY_SUMMARY).iloc[0]
+    slow_states = run_query(queries.INSIGHT_SLOWEST_STATES)
+    ret = run_query(queries.INSIGHT_RETENTION).iloc[0]
+    season_df = run_query(queries.INSIGHT_SEASONALITY)
+    pay_df = run_query(queries.INSIGHT_PAYMENTS)
+    reg_df = run_query(queries.INSIGHT_REGIONAL)
+    cat_aov_df = run_query(queries.INSIGHT_CATEGORY_AOV)
+    sellers_df = run_query(queries.INSIGHT_SELLERS)
+
+    # Convert numeric values safely from Decimal to float
+    delayed_pct = float(deliv["delayed_pct"])
+    ontime_rating = float(deliv["ontime_rating"])
+    delayed_rating = float(deliv["delayed_rating"])
+    severe_rating = float(deliv["severe_delay_rating"])
+    rating_drop = ontime_rating - delayed_rating
+
+    slow_state_list = ", ".join(
+        f"{row['state']} ({float(row['avg_days']):.1f} days)"
+        for _, row in slow_states.iterrows()
+    )
+
+    onetime_pct = float(ret["onetime_pct"])
+    repeat_pct = float(ret["repeat_pct"])
+    repeat_customers = int(ret["repeat_customers"])
+    repeat_spend = float(ret["repeat_avg_spend"])
+    onetime_spend = float(ret["onetime_avg_spend"])
+
+    season_df["revenue"] = season_df["revenue"].astype(float)
+    peak_row = season_df.loc[season_df["revenue"].idxmax()]
+    peak_month = peak_row["order_month"]
+    peak_rev = float(peak_row["revenue"])
+    avg_month_rev = float(season_df["revenue"].mean())
+    peak_multiple = peak_rev / avg_month_rev if avg_month_rev > 0 else 0
+
+    pay_df["total_amount"] = pay_df["total_amount"].astype(float)
+    pay_df["cancel_rate_pct"] = pay_df["cancel_rate_pct"].astype(float)
+    top_pay = pay_df.iloc[0]
+    top_pay_share = (float(top_pay["total_amount"]) / float(pay_df["total_amount"].sum())) * 100
+    risky_pay = pay_df.loc[pay_df["cancel_rate_pct"].idxmax()]
+
+    reg_df["revenue"] = reg_df["revenue"].astype(float)
+    top3_states = reg_df.head(3)
+    top3_names = ", ".join(top3_states["state"].tolist())
+    top3_share = (float(top3_states["revenue"].sum()) / float(reg_df["revenue"].sum())) * 100
+
+    cat_aov_df["avg_order_value"] = cat_aov_df["avg_order_value"].astype(float)
+    top_cat = cat_aov_df.iloc[0]
+    low_cat = cat_aov_df.iloc[-1]
+
+    sellers_df["seller_revenue"] = sellers_df["seller_revenue"].astype(float)
+    sellers_df["seller_avg_rating"] = sellers_df["seller_avg_rating"].astype(float)
+    top_10pct_count = max(1, int(len(sellers_df) * 0.10))
+    top_sellers = sellers_df.head(top_10pct_count)
+    top_seller_share = (float(top_sellers["seller_revenue"].sum()) / float(sellers_df["seller_revenue"].sum())) * 100
+    top_seller_rating = float(top_sellers["seller_avg_rating"].mean())
+
+    # Quick headline metric strip
+    m1, m2, m3 = st.columns(3)
+    with m1:
+        with st.container(border=True):
+            st.metric("Delayed Orders", f"{delayed_pct:.1f}%", f"-{rating_drop:.2f} ★ impact", delta_color="inverse")
+    with m2:
+        with st.container(border=True):
+            st.metric("Repeat Buyers", f"{repeat_pct:.2f}%", f"R$ {repeat_spend:,.0f} avg spend")
+    with m3:
+        with st.container(border=True):
+            st.metric(f"Top 3 States ({top3_names})", f"{top3_share:.1f}%", "Share of delivered revenue")
+
+    # Optional focus filter to keep the page interactive
+    with st.container(border=True):
+        selected_area = st.selectbox(
+            "Filter insights by business focus:",
+            ["All Areas", "Logistics & Experience", "Growth & Retention", "Payments & Marketplace"],
+        )
+
+    insights = [
+        {
+            "area": "Logistics & Experience",
+            "icon": "🚚",
+            "title": "1. Delivery Delays Drive Steep Rating Losses (Welch's T-Test, p < 0.001)",
+            "observation": (
+                f"{delayed_pct:.1f}% of delivered orders arrived late, averaging {delayed_rating:.2f} stars "
+                f"compared with {ontime_rating:.2f} stars for on-time orders. Orders delayed more than 7 days "
+                f"drop further to {severe_rating:.2f} stars. Slowest states (100+ orders): {slow_state_list}."
+            ),
+            "interpretation": (
+                "Missed delivery promises erode customer trust faster than any other operational factor, "
+                "and long-haul northern routes carry the heaviest risk."
+            ),
+            "impact": (
+                "Shortening severe delays directly improves overall marketplace ratings and cuts down "
+                "refund and customer-support tickets."
+            ),
+            "action": (
+                "Add realistic buffer days to checkout estimates for slower lanes and send automated "
+                "proactive delay notifications before the promised date expires."
+            ),
+        },
+        {
+            "area": "Growth & Retention",
+            "icon": "🔁",
+            "title": "2. Repeat Customers Spend More, Yet Account for a Small Share",
+            "observation": (
+                f"{onetime_pct:.1f}% of customers bought only once, while {repeat_customers:,} repeat buyers "
+                f"({repeat_pct:.2f}%) averaged R$ {repeat_spend:,.2f} total spending versus "
+                f"R$ {onetime_spend:,.2f} for single-order shoppers."
+            ),
+            "interpretation": (
+                "The business is acquiring plenty of first-time shoppers but missing the follow-up journey "
+                "needed to bring satisfied buyers back."
+            ),
+            "impact": (
+                "Even a small lift in second-time purchases creates steady revenue growth without paying "
+                "again to acquire brand-new customers."
+            ),
+            "action": (
+                "Trigger a 30-day post-delivery thank-you email with a replenishment reminder or small "
+                "return incentive aimed specifically at 4- and 5-star first-time buyers."
+            ),
+        },
+        {
+            "area": "Growth & Retention",
+            "icon": "📅",
+            "title": "3. Seasonal Revenue Surges Create Fulfillment Bottlenecks",
+            "observation": (
+                f"Revenue peaked in {peak_month} at R$ {peak_rev:,.0f}, which is {peak_multiple:.1f}x "
+                f"the overall monthly average of R$ {avg_month_rev:,.0f}."
+            ),
+            "interpretation": (
+                "Major retail events pull substantial demand into a short window, putting sudden pressure "
+                "on seller dispatch speed and last-mile carriers."
+            ),
+            "impact": (
+                "Preparing poorly for peak months risks stockouts and cascading shipping delays right "
+                "when shopper attention is highest."
+            ),
+            "action": (
+                "Lock extra carrier capacity and stock alerts 4–6 weeks ahead of Q4 peak campaigns, and "
+                "spread promotions over multiple days to smooth order spikes."
+            ),
+        },
+        {
+            "area": "Payments & Marketplace",
+            "icon": "💳",
+            "title": "4. Payment Choice Links to Order Fulfillment (Chi-Square, p < 0.001)",
+            "observation": (
+                f"{top_pay['payment_type'].replace('_', ' ').title()} leads payment volume with "
+                f"{top_pay_share:.1f}% of transaction value, while "
+                f"{risky_pay['payment_type'].replace('_', ' ').title()} shows the highest cancellation "
+                f"rate at {float(risky_pay['cancel_rate_pct']):.2f}% among active methods."
+            ),
+            "interpretation": (
+                "Statistical testing confirms order status is not independent of payment method—certain "
+                "checkout flows carry more abandonment and cancellation friction."
+            ),
+            "impact": (
+                "Converting even a fraction of canceled orders recovers high-intent revenue that already "
+                "reached the checkout stage."
+            ),
+            "action": (
+                "Guide buyers toward instant-confirmation methods at checkout and send automated payment "
+                "reminders before pending orders time out."
+            ),
+        },
+        {
+            "area": "Logistics & Experience",
+            "icon": "🗺️",
+            "title": "5. Delivered Revenue Is Heavily Concentrated in Three States",
+            "observation": (
+                f"The top three states ({top3_names}) generate {top3_share:.1f}% of all delivered "
+                "marketplace revenue."
+            ),
+            "interpretation": (
+                "Demand and logistics networks are clustered in core southeastern hubs, leaving outer "
+                "states smaller and harder to serve quickly."
+            ),
+            "impact": (
+                "Relying heavily on three states exposes growth to local slowdowns while slower transit "
+                "times hold back adoption across emerging regions."
+            ),
+            "action": (
+                "Defend fast delivery standards in core markets while partnering with regional 3PL hubs "
+                "or fee caps to grow high-potential outer states."
+            ),
+        },
+        {
+            "area": "Payments & Marketplace",
+            "icon": "🏪",
+            "title": "6. Category Ticket Spread & Anchor Seller Reliance (ANOVA, p < 0.001)",
+            "observation": (
+                f"Across categories with 50+ orders, average order value ranges from "
+                f"R$ {float(top_cat['avg_order_value']):,.2f} ({top_cat['category']}) down to "
+                f"R$ {float(low_cat['avg_order_value']):,.2f} ({low_cat['category']}). Meanwhile, the "
+                f"top 10% of sellers ({top_10pct_count:,} stores) drive {top_seller_share:.1f}% of seller "
+                f"revenue with an average rating of {top_seller_rating:.2f} stars."
+            ),
+            "interpretation": (
+                "Customer spend differs significantly across product categories, and platform revenue "
+                "leans strongly on a relatively small group of reliable high-volume sellers."
+            ),
+            "impact": (
+                "Increasing basket size in low-ticket categories and keeping top sellers stocked protects "
+                "both revenue stability and marketplace quality."
+            ),
+            "action": (
+                "Use multi-buy bundles or free-shipping thresholds in lower-ticket categories, and give "
+                "top-volume sellers demand forecasts and dispatch SLA coaching."
+            ),
+        },
+    ]
+
+    for item in insights:
+        if selected_area != "All Areas" and item["area"] != selected_area:
+            continue
+        with st.container(border=True):
+            card_header(item["icon"], item["title"])
+            st.markdown(f"**Focus Area:** `{item['area']}`")
+            st.markdown(f"**Observation:** {item['observation']}")
+            st.markdown(f"**Interpretation:** {item['interpretation']}")
+            st.markdown(f"**Business Impact:** {item['impact']}")
+            st.markdown(f"**Recommended Action:** {item['action']}")

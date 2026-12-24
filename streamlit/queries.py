@@ -237,3 +237,103 @@ WHERE delivery_delay IS NOT NULL
   AND avg_review_score IS NOT NULL
 GROUP BY delay_group;
 """
+# ==========================================================
+# SECTION 7: BUSINESS INSIGHTS (LIVE METRICS)
+# ==========================================================
+INSIGHT_DELIVERY_SUMMARY = """
+SELECT
+    ROUND(100.0 * SUM(CASE WHEN delivery_status = 'Delayed' THEN 1 ELSE 0 END) / COUNT(*), 1) AS delayed_pct,
+    ROUND(AVG(CASE WHEN delivery_status = 'On-Time' THEN avg_review_score END), 2) AS ontime_rating,
+    ROUND(AVG(CASE WHEN delivery_status = 'Delayed' THEN avg_review_score END), 2) AS delayed_rating,
+    ROUND(AVG(CASE WHEN delivery_delay > 7 THEN avg_review_score END), 2) AS severe_delay_rating
+FROM order_features
+WHERE delivery_status IN ('On-Time', 'Delayed')
+  AND avg_review_score IS NOT NULL;
+"""
+
+INSIGHT_SLOWEST_STATES = """
+SELECT
+    customer_state AS state,
+    ROUND(AVG(delivery_days), 1) AS avg_days,
+    ROUND(100.0 * SUM(CASE WHEN delivery_status = 'Delayed' THEN 1 ELSE 0 END) / COUNT(*), 1) AS delay_rate
+FROM order_features
+WHERE delivery_status IN ('On-Time', 'Delayed')
+GROUP BY customer_state
+HAVING COUNT(*) >= 100
+ORDER BY avg_days DESC
+LIMIT 3;
+"""
+
+INSIGHT_RETENTION = """
+SELECT
+    COUNT(*) AS total_customers,
+    SUM(CASE WHEN is_repeat_customer = 1 THEN 1 ELSE 0 END) AS repeat_customers,
+    ROUND(100.0 * SUM(CASE WHEN is_repeat_customer = 0 THEN 1 ELSE 0 END) / COUNT(*), 1) AS onetime_pct,
+    ROUND(100.0 * SUM(CASE WHEN is_repeat_customer = 1 THEN 1 ELSE 0 END) / COUNT(*), 2) AS repeat_pct,
+    ROUND(AVG(CASE WHEN is_repeat_customer = 1 THEN customer_total_spending END), 2) AS repeat_avg_spend,
+    ROUND(AVG(CASE WHEN is_repeat_customer = 0 THEN customer_total_spending END), 2) AS onetime_avg_spend
+FROM customer_features;
+"""
+
+INSIGHT_SEASONALITY = """
+SELECT
+    LEFT(order_purchase_timestamp, 7) AS order_month,
+    ROUND(SUM(total_order_value), 2) AS revenue,
+    COUNT(DISTINCT order_id) AS total_orders
+FROM order_features
+WHERE order_status = 'delivered'
+GROUP BY order_month
+ORDER BY order_month;
+"""
+
+INSIGHT_PAYMENTS = """
+SELECT
+    op.payment_type,
+    COUNT(DISTINCT o.order_id) AS total_orders,
+    ROUND(SUM(op.payment_value), 2) AS total_amount,
+    ROUND(
+        100.0 * COUNT(DISTINCT CASE WHEN o.order_status = 'canceled' THEN o.order_id END)
+        / COUNT(DISTINCT o.order_id),
+        2
+    ) AS cancel_rate_pct
+FROM order_payments op
+JOIN orders o ON op.order_id = o.order_id
+WHERE op.payment_type IS NOT NULL
+  AND op.payment_type != 'not_defined'
+GROUP BY op.payment_type
+HAVING COUNT(DISTINCT o.order_id) >= 50
+ORDER BY total_amount DESC;
+"""
+
+INSIGHT_REGIONAL = """
+SELECT
+    customer_state AS state,
+    ROUND(SUM(total_order_value), 2) AS revenue
+FROM order_features
+WHERE order_status = 'delivered'
+GROUP BY customer_state
+ORDER BY revenue DESC;
+"""
+
+INSIGHT_CATEGORY_AOV = """
+SELECT
+    ct.product_category_name_english AS category,
+    COUNT(DISTINCT oi.order_id) AS total_orders,
+    ROUND(SUM(oi.price + oi.freight_value) / COUNT(DISTINCT oi.order_id), 2) AS avg_order_value
+FROM order_items oi
+JOIN orders o ON oi.order_id = o.order_id
+JOIN products p ON oi.product_id = p.product_id
+JOIN category_translation ct ON p.product_category_name = ct.product_category_name
+WHERE o.order_status = 'delivered'
+GROUP BY ct.product_category_name_english
+HAVING COUNT(DISTINCT oi.order_id) >= 50
+ORDER BY avg_order_value DESC;
+"""
+
+INSIGHT_SELLERS = """
+SELECT
+    seller_revenue,
+    seller_avg_rating
+FROM seller_features
+ORDER BY seller_revenue DESC;
+"""
